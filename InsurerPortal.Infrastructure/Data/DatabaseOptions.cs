@@ -1,0 +1,8 @@
+namespace InsurerPortal.Infrastructure.Data;
+
+public sealed class DatabaseOptions
+{
+    public const string SectionName = "Database";
+
+    public int CommandTimeoutSeconds { get; set; } = 120;
+}
