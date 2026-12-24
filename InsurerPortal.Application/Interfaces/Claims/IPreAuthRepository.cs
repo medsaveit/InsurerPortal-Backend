@@ -42,4 +42,16 @@ public interface IPreAuthRepository
         PreAuthProfile profile,
         PreAuthSearchQuery query,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Executes the Claims Audit search (legacy InsurerPages/ViewClaimDoc.aspx) via
+    /// Usp_getInsurerClaimDetail. Office/company scoping by login type is applied entirely inside
+    /// the stored procedure; this call only passes the search inputs through.
+    /// </summary>
+    Task<IReadOnlyList<ClaimAuditRecord>> SearchClaimAuditAsync(
+        string loginId,
+        string loginType,
+        string searchValue,
+        ClaimAuditSearchType searchType,
+        CancellationToken cancellationToken = default);
 }

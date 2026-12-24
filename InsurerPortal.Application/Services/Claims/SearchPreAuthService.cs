@@ -49,4 +49,24 @@ public sealed class SearchPreAuthService(IPreAuthRepository repository, ICurrent
 
         return await repository.SearchAsync(loginId, profile, query, cancellationToken);
     }
+
+    /// <summary>
+    /// Executes a Claims Audit search (legacy "Claims Audit" page, InsurerPages/ViewClaimDoc.aspx).
+    /// LoginType (grplogin) is re-fetched from the bootstrap SP, never trusted from the client.
+    /// </summary>
+    public async Task<IReadOnlyList<ClaimAuditRecord>> ExecuteClaimAuditAsync(
+        string searchValue,
+        ClaimAuditSearchType searchType,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(searchValue))
+        {
+            throw new ValidationException(nameof(searchValue), "Please enter File No., Policy No. or IC Claim No.");
+        }
+
+        var loginId = currentUser.LoginId;
+        var (profile, _) = await repository.GetBootstrapAsync(loginId, cancellationToken);
+
+        return await repository.SearchClaimAuditAsync(loginId, profile.LoginType, searchValue.Trim(), searchType, cancellationToken);
+    }
 }

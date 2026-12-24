@@ -26,9 +26,19 @@ public sealed class FakePreAuthRepository : IPreAuthRepository
 
     public IReadOnlyList<PreAuthRecord> SearchResults { get; set; } = [];
 
+    public IReadOnlyList<ClaimAuditRecord> ClaimAuditResults { get; set; } = [];
+
     public string? LastRegionalOfficeCodeRequested { get; private set; }
 
     public PreAuthSearchQuery? LastSearchQuery { get; private set; }
+
+    public string? CapturedClaimAuditLoginId { get; private set; }
+
+    public string? CapturedClaimAuditLoginType { get; private set; }
+
+    public string? CapturedClaimAuditSearchValue { get; private set; }
+
+    public ClaimAuditSearchType? CapturedClaimAuditSearchType { get; private set; }
 
     public Task<PreAuthBootstrap> GetBootstrapAsync(string loginId, CancellationToken cancellationToken = default) =>
         Task.FromResult(new PreAuthBootstrap(Profile, Companies));
@@ -49,5 +59,16 @@ public sealed class FakePreAuthRepository : IPreAuthRepository
     {
         LastSearchQuery = query;
         return Task.FromResult(SearchResults);
+    }
+
+    public Task<IReadOnlyList<ClaimAuditRecord>> SearchClaimAuditAsync(
+        string loginId, string loginType, string searchValue, ClaimAuditSearchType searchType,
+        CancellationToken cancellationToken = default)
+    {
+        CapturedClaimAuditLoginId = loginId;
+        CapturedClaimAuditLoginType = loginType;
+        CapturedClaimAuditSearchValue = searchValue;
+        CapturedClaimAuditSearchType = searchType;
+        return Task.FromResult(ClaimAuditResults);
     }
 }

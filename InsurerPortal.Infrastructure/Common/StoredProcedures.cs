@@ -23,6 +23,7 @@ public static class StoredProcedures
         public const string InsurerClaimStatus = "usp_InsurerClaimStatus";
         public const string AgentClaimStatus = "usp_AgentClaimStatus";
         public const string InsurerClaimAudit = "usp_InsurerClaimAudit";
+        public const string GetInsurerClaimDetail = "Usp_getInsurerClaimDetail";
     }
 
     public static class Hospitals

@@ -85,4 +85,51 @@ public class SearchPreAuthServiceTests
 
         Assert.Equal(ValidQuery(), repository.LastSearchQuery);
     }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task ClaimAudit_rejects_an_empty_search_value(string? searchValue)
+    {
+        var service = new SearchPreAuthService(new FakePreAuthRepository(), new FakeCurrentUser());
+
+        var ex = await Assert.ThrowsAsync<ValidationException>(
+            () => service.ExecuteClaimAuditAsync(searchValue!, ClaimAuditSearchType.FileNo));
+
+        Assert.True(ex.Errors.ContainsKey("searchValue"));
+    }
+
+    [Fact]
+    public async Task ClaimAudit_trims_the_search_value_and_uses_the_bootstrap_loginType()
+    {
+        var repository = new FakePreAuthRepository
+        {
+            Profile = new PreAuthProfile("INSRO", "C001", "210000", "21", "2100", "210000", "B001", "", "1"),
+        };
+        var service = new SearchPreAuthService(repository, new FakeCurrentUser { LoginId = "DLIHUB" });
+
+        await service.ExecuteClaimAuditAsync("  POL123  ", ClaimAuditSearchType.PolicyNo);
+
+        Assert.Equal("DLIHUB", repository.CapturedClaimAuditLoginId);
+        Assert.Equal("INSRO", repository.CapturedClaimAuditLoginType);
+        Assert.Equal("POL123", repository.CapturedClaimAuditSearchValue);
+        Assert.Equal(ClaimAuditSearchType.PolicyNo, repository.CapturedClaimAuditSearchType);
+    }
+
+    [Fact]
+    public async Task ClaimAudit_returns_the_repository_records_unchanged()
+    {
+        var expected = new List<ClaimAuditRecord>
+        {
+            new("F1", "IC1", "P1", "C1", "Member One", "01/01/2026", "Hospital One",
+                "1000.00", "900.00", "100.00", "Approved", "FL1", "M1", "CC1", "NP1"),
+        };
+        var repository = new FakePreAuthRepository { ClaimAuditResults = expected };
+        var service = new SearchPreAuthService(repository, new FakeCurrentUser());
+
+        var result = await service.ExecuteClaimAuditAsync("IC1", ClaimAuditSearchType.IcClaimNo);
+
+        Assert.Same(expected, result);
+    }
 }

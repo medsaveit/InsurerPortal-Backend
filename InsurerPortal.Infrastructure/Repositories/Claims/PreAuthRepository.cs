@@ -40,6 +40,25 @@ public sealed class PreAuthRepository(IStoredProcedureRunner runner) : IPreAuthR
         public object? BODOCNAME { get; set; }
     }
 
+    private sealed class ClaimAuditRow
+    {
+        public object? FILENO { get; set; }
+        public object? ICCLAIMNO { get; set; }
+        public object? POLNO { get; set; }
+        public object? CARDNO { get; set; }
+        public object? MEMNAME { get; set; }
+        public object? ADMINDATE { get; set; }
+        public object? NPNAME { get; set; }
+        public object? ESTCOST { get; set; }
+        public object? NETAMT { get; set; }
+        public object? DEDUCTION { get; set; }
+        public object? Claimstatus { get; set; }
+        public object? CLAIMFLOATCODE { get; set; }
+        public object? memcode { get; set; }
+        public object? claimcodeno { get; set; }
+        public object? NPCODE { get; set; }
+    }
+
     private sealed class PreAuthRow
     {
         public object? Fcdt { get; set; }
@@ -231,4 +250,55 @@ public sealed class PreAuthRepository(IStoredProcedureRunner runner) : IPreAuthR
             PLANID = planId,
             PolNo = polNo,
         };
+
+    /// <summary>
+    /// Claims Audit search (legacy InsurerPages/ViewClaimDoc.aspx) via Usp_getInsurerClaimDetail.
+    /// Unlike usp_InsurerClaimStatus, this SP's result columns are plain identifiers (no spaces), so
+    /// rows are read through a typed row class instead of a dictionary lookup; columns stay
+    /// <c>object?</c> because MIMSFINAPP1000 is LEFT OUTER JOINed, so NETAMT/DEDUCTION can be NULL.
+    /// </summary>
+    public async Task<IReadOnlyList<ClaimAuditRecord>> SearchClaimAuditAsync(
+        string loginId,
+        string loginType,
+        string searchValue,
+        ClaimAuditSearchType searchType,
+        CancellationToken cancellationToken = default)
+    {
+        var parameters = new
+        {
+            FileNo = searchValue,
+            Flag = ToClaimAuditFlag(searchType),
+            LoginID = loginId,
+            LoginType = loginType,
+        };
+
+        var rows = await runner.QueryAsync<ClaimAuditRow>(
+            StoredProcedures.Claims.GetInsurerClaimDetail, parameters, cancellationToken);
+
+        return rows.Select(row => new ClaimAuditRecord(
+            FileNo: PreAuthValue.Text(row.FILENO),
+            IcClaimNo: PreAuthValue.Text(row.ICCLAIMNO),
+            PolicyNo: PreAuthValue.Text(row.POLNO),
+            CardNo: PreAuthValue.Text(row.CARDNO),
+            MemberName: PreAuthValue.Text(row.MEMNAME),
+            AdmissionDate: PreAuthValue.Date(row.ADMINDATE),
+            HospitalName: PreAuthValue.Text(row.NPNAME),
+            ClaimedAmount: PreAuthValue.Decimal(row.ESTCOST),
+            ApprovedAmount: PreAuthValue.Decimal(row.NETAMT),
+            Deduction: PreAuthValue.Decimal(row.DEDUCTION),
+            ClaimStatus: PreAuthValue.Text(row.Claimstatus),
+            ClaimFloatCode: PreAuthValue.Text(row.CLAIMFLOATCODE),
+            MemberCode: PreAuthValue.Text(row.memcode),
+            ClaimCodeNo: PreAuthValue.Text(row.claimcodeno),
+            NpCode: PreAuthValue.Text(row.NPCODE)))
+            .ToList();
+    }
+
+    private static string ToClaimAuditFlag(ClaimAuditSearchType searchType) => searchType switch
+    {
+        ClaimAuditSearchType.FileNo => "0",
+        ClaimAuditSearchType.PolicyNo => "1",
+        ClaimAuditSearchType.IcClaimNo => "2",
+        _ => throw new ArgumentOutOfRangeException(nameof(searchType), searchType, "Unknown Claims Audit search type."),
+    };
 }
